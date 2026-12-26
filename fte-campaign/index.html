@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Test Campaign Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>/* Layout idea: Tailor'd terminal world. Near-black CRT, phosphor green accent, cream text, Instrument Serif display over IBM Plex Mono. Single theme by choice. */
+:root{
+  color-scheme:dark;
+  --bg:#0d0d0d; --soft:#1a1a1a; --panel:#121212; --ink:#fffddb; --muted:#a9a9b6; --faint:#6f6f7a; --line:#2e2e2e;
+  --accent:#7eac81; --accent-hi:#a6dca9; --accent-ink:#0d0d0d; --accent-soft:rgba(126,172,129,.16);
+  --glow:rgba(146,135,255,.17);
+  --good:#a6dca9; --good-soft:rgba(166,220,169,.14); --warn:#e6c36a; --warn-soft:rgba(230,195,106,.14);
+  --crit:#e5827a; --crit-soft:rgba(229,130,122,.14); --info:#9d96ff; --info-soft:rgba(157,150,255,.14);
+  --display:"Instrument Serif",Georgia,serif; --body:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:13.5px;line-height:1.6;font-weight:300}
+h1,h2,h3{font-family:var(--display);font-weight:400;margin:0;text-wrap:balance}
+h1{font-size:44px;font-weight:400;line-height:1.05;text-shadow:0 0 14px rgba(126,172,129,.35)} h2{font-size:30px} h3{font-size:22px}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:100vh}
+.rail{border-right:1px solid var(--line);padding:20px 16px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:20px;background:var(--panel)}
+.brand{display:flex;flex-direction:column;gap:2px}
+.brand .tag{font-family:var(--mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.brand .name{font-family:var(--display);font-size:28px;font-weight:400;line-height:1.05;color:var(--accent-hi);text-shadow:0 0 12px rgba(126,172,129,.5)}
+nav{display:flex;flex-direction:column;gap:4px}
+nav a{text-transform:uppercase;letter-spacing:.08em;font-size:12px;display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border-radius:0;color:var(--ink);text-decoration:none;border:1px solid transparent;font-weight:500}
+nav a:hover{background:var(--soft)}
+nav a+a{margin-top:0}
+nav a[aria-current="page"]::before{content:'\2727';color:var(--accent);margin-right:6px}
+nav a[aria-current="page"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+nav a .n{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.rail .foot{margin-top:auto;font-size:12px;color:var(--muted);font-family:var(--mono)}
+main{padding:24px 28px 48px;max-width:1100px;width:100%}
+.head{display:flex;flex-direction:column;gap:6px;margin-bottom:18px}
+.head p{margin:0;color:var(--muted);max-width:68ch}
+.head .label::before{content:'\2727 ';color:var(--accent)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:0;padding:16px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(2,1fr)} .g3{grid-template-columns:repeat(3,1fr)} .g4{grid-template-columns:repeat(4,1fr)}
+.label{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.mono{font-family:var(--mono)}
+.pill{text-transform:uppercase;letter-spacing:.05em;display:inline-block;font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:0;border:1px solid var(--line);background:var(--soft);color:var(--muted)}
+.pill.good{background:var(--good-soft);color:var(--good);border-color:transparent}
+.pill.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.pill.info{background:var(--info-soft);color:var(--info);border-color:transparent}
+.pill.crit{background:var(--crit-soft);color:var(--crit);border-color:transparent}
+.pill.acc{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+.btn{text-transform:uppercase;letter-spacing:.08em;font-size:12px;background:var(--panel);border:1px solid var(--line);border-radius:0;padding:7px 12px;cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.small{padding:3px 8px;font-size:13px}
+/* phase stepper */
+.phases{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border:1px solid var(--line);border-radius:0;overflow:hidden;background:var(--panel)}
+.phase{padding:12px 10px;border:0;border-right:1px solid var(--line);background:transparent;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.phase:last-child{border-right:0}
+.phase:hover{background:var(--soft)}
+.phase[aria-selected="true"]{background:var(--accent-soft);box-shadow:inset 0 -3px 0 var(--accent)}
+.phase .num{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.phase .t{font-family:var(--display);font-weight:400;font-size:22px;line-height:1.1}
+.detail{margin-top:12px;display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+ul.clean{margin:8px 0 0;padding-left:18px} ul.clean li{margin:4px 0}
+/* discipline map */
+.dcard{display:flex;flex-direction:column;gap:6px;text-align:left;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:0;padding:14px}
+.dcard:hover{border-color:var(--accent)}
+.dcard .ico{font-family:var(--mono);font-size:12px;color:var(--accent)}
+.dcard p{margin:0;color:var(--muted);font-size:13px}
+/* disciplines view */
+.split{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:start}
+.tabs{display:flex;flex-direction:column;gap:4px}
+.tab{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:0;padding:9px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:6px}
+.tab[aria-selected="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.tab .p{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.sect{margin-top:14px}
+.eq{font-family:var(--mono);font-size:13px;background:var(--soft);border:1px solid var(--line);border-radius:0;padding:8px 10px;margin-top:6px;overflow-x:auto;white-space:pre-wrap}
+.eq b{font-weight:500;color:var(--accent)}
+/* drill */
+.qlist{display:flex;flex-direction:column;gap:8px}
+.q{background:var(--panel);border:1px solid var(--line);border-radius:0}
+.q summary{list-style:none;cursor:pointer;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.q summary::-webkit-details-marker{display:none}
+.q summary .qt{flex:1;font-weight:500}
+.q[open] summary{border-bottom:1px solid var(--line)}
+.q .body{padding:12px 14px;display:grid;gap:8px}
+.q.done{border-left:4px solid var(--good)}
+.bar{height:8px;background:var(--soft);border:1px solid var(--line);border-radius:0;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:0;padding:4px 10px;cursor:pointer;font-size:13px}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+/* campaign */
+.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:0;padding:10px 12px}
+.tile .v{font-family:var(--display);font-size:38px;font-weight:400;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--accent-hi)}
+.tablewrap{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:0}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:10px;border-bottom:1px solid var(--line);font-weight:500}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td input,td select{color-scheme:dark}
+td input,td select{width:100%;background:transparent;border:1px solid transparent;border-radius:0;padding:4px 6px}
+td input:hover,td select:hover,td input:focus,td select:focus{border-color:var(--line);background:var(--soft)}
+.addrow{display:grid;grid-template-columns:1.2fr 1.4fr 1fr auto;gap:8px;margin-top:12px}
+.addrow input,.addrow select{background:var(--panel);border:1px solid var(--line);border-radius:0;padding:8px}
+.goals{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.goal .row{display:flex;justify-content:space-between;align-items:baseline}
+.goal .big{font-family:var(--display);font-size:32px;font-weight:400;color:var(--accent-hi)}
+.note{color:var(--muted);font-size:13px;margin-top:10px}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .rail{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px 16px;gap:10px}
+  nav{flex-direction:row;flex-wrap:wrap} .rail .foot{display:none}
+  main{padding:16px 16px 40px}
+  .phases{grid-template-columns:repeat(2,1fr)} .phase{border-bottom:1px solid var(--line)}
+  .detail,.split{grid-template-columns:1fr}
+  .tabs{flex-direction:row;flex-wrap:wrap}
+  .g2,.g3,.g4,.goals{grid-template-columns:1fr}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .addrow{grid-template-columns:1fr 1fr}
+}
+
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-top:12px;align-items:start}
+.mx{display:grid;grid-template-columns:150px repeat(6,1fr);gap:4px;margin-top:10px;align-items:center}
+.mx .h{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;padding-bottom:4px}
+.mx .h.on{color:var(--accent);font-weight:600}
+.mx button.rn{text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);padding:9px 4px;cursor:pointer;font-weight:500;font-size:13px;display:flex;gap:8px;align-items:baseline}
+.mx button.rn:hover{color:var(--accent)}
+.mx button.rn span{font-family:var(--mono);font-size:10px;color:var(--accent)}
+.mx .c{height:34px;border:1px solid var(--line);background:var(--soft);position:relative}
+.mx .c i{position:absolute;left:0;bottom:0;width:100%;background:var(--accent)}
+.mx .c.l1 i{height:25%;opacity:.45}.mx .c.l2 i{height:60%;opacity:.75}.mx .c.l3 i{height:100%}
+.mx .c.on{outline:2px solid var(--ink);outline-offset:-1px}
+.legend{display:flex;gap:14px;margin-top:10px;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.legend b{display:inline-block;width:10px;height:10px;margin-right:5px;background:var(--accent);vertical-align:-1px}
+svg.env{width:100%;height:auto;display:block;margin-top:8px}
+svg.env text{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+svg.env .ax{stroke:var(--ink);stroke-width:1}
+svg.env .gr{stroke:var(--line);stroke-width:.5;stroke-dasharray:2 3}
+svg.env .ev{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5}
+svg.env .mg{stroke:var(--crit);stroke-width:1;stroke-dasharray:4 3;fill:none}
+input[type=range]{width:100%;accent-color:var(--accent);margin-top:8px}
+.funnel{display:flex;height:34px;border:1px solid var(--line);margin-bottom:12px;background:var(--panel)}
+.funnel div{display:flex;align-items:center;padding:0 8px;font-family:var(--mono);font-size:11px;white-space:nowrap;overflow:hidden;border-right:1px solid var(--panel)}
+td select[data-s="Applied"],td select[data-s="Outreach sent"]{color:var(--accent);font-weight:500}
+td select[data-s="Interviewing"]{color:var(--warn);font-weight:500}
+td select[data-s="Offer"]{color:var(--good);font-weight:600}
+td select[data-s="Closed"]{color:var(--faint)}
+table{table-layout:fixed;min-width:1200px}
+td input,td select{font-size:13px}
+@media (max-width:860px){.two{grid-template-columns:1fr}.mx{grid-template-columns:96px repeat(6,1fr)}}
+
+body{background:var(--bg);background-image:radial-gradient(rgba(255,253,219,.06) 1px,transparent 1.3px),radial-gradient(ellipse 120% 80% at 50% -10%,rgba(126,172,129,.10),transparent 60%);background-size:7px 7px,100% 100%;background-attachment:fixed}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(to bottom,rgba(0,0,0,.22) 0,rgba(0,0,0,.22) 1px,transparent 1px,transparent 3px);mix-blend-mode:multiply}
+.card,.tile,.phases,.tablewrap,.q,.dcard{box-shadow:0 0 0 1px rgba(126,172,129,.04),0 0 18px rgba(146,135,255,.05)}
+.sys{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+.sys::after{content:'_';animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.mx .c i{box-shadow:0 0 10px rgba(126,172,129,.5)}
+svg.env .ev{filter:drop-shadow(0 0 6px rgba(126,172,129,.5))}
+
+.beltwrap{display:grid;grid-template-columns:200px 1fr;gap:16px;align-items:center;margin:14px 0 4px;padding:16px;background:var(--panel);border:1px solid var(--line)}
+.beltpct .big{font-family:var(--display);font-size:64px;line-height:1;color:var(--accent-hi);text-shadow:0 0 16px rgba(126,172,129,.6)}
+.beltpct .big small{font-size:28px;margin-left:2px}
+.dim{color:var(--muted);font-size:12px}
+.belt{position:relative;display:flex;justify-content:space-between;gap:4px}
+.beltline{position:absolute;left:3%;right:3%;top:26px;height:1px;background:repeating-linear-gradient(90deg,var(--line) 0 6px,transparent 6px 12px)}
+.bstar{position:relative;background:transparent;border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;padding:0 4px;color:var(--muted)}
+.bstar svg{width:42px;height:42px;fill:var(--accent);opacity:.12;stroke:var(--accent);stroke-width:.6;transition:opacity .3s}
+.bstar.c1 svg{opacity:.3}.bstar.c2 svg{opacity:.55}.bstar.c3 svg{opacity:.8}
+.bstar.c4 svg{opacity:1;filter:drop-shadow(0 0 8px var(--accent)) drop-shadow(0 0 16px rgba(146,135,255,.5))}
+.bstar:hover svg{opacity:1}
+.bstar .bc{font-size:11px;letter-spacing:.08em;color:var(--ink)}
+.bstar .bn{font-size:10px;color:var(--faint)}
+.sep{display:flex;align-items:center;gap:12px;margin:16px 0 4px;color:var(--accent)}
+.sep i{flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--line),transparent)}
+.starrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.stbtn{text-align:left;background:var(--soft);border:1px solid var(--line);padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:4px;color:var(--ink)}
+.stbtn b{font-family:var(--display);font-weight:400;font-size:34px;line-height:1;color:var(--faint)}
+.stbtn .stn{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.stbtn .sth{font-size:11.5px;color:var(--muted);line-height:1.4}
+.stbtn.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 14px rgba(126,172,129,.25)}
+.stbtn.on b{color:var(--accent-hi);text-shadow:0 0 12px var(--accent)}
+.tick{position:fixed;left:220px;right:0;bottom:0;z-index:40;display:flex;gap:10px;align-items:center;padding:6px 28px;font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;color:var(--faint);background:linear-gradient(transparent,rgba(13,13,13,.9) 60%);pointer-events:none}
+.tick i{color:var(--accent);font-style:normal}
+main{padding-bottom:56px}
+#boot{display:none;position:fixed;inset:0;z-index:100;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .4s}
+#boot.on{display:flex}#boot.out{opacity:0}
+#boot .bt{font-family:var(--display);font-size:44px;color:var(--ink);letter-spacing:.04em;text-shadow:-.7px 0 rgba(255,90,90,.4),.7px 0 rgba(90,170,255,.4),0 0 14px var(--glow)}
+#boot .bb{width:min(420px,70vw);height:10px;border:1px solid var(--accent);padding:1px}
+#boot .bb i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--accent) 0 4px,transparent 4px 6px);box-shadow:0 0 10px var(--accent)}
+#boot .bl{width:min(420px,70vw);display:flex;justify-content:space-between;font-size:10px;letter-spacing:.1em;color:var(--muted)}
+#boot .bl span:last-child{color:var(--accent)}
+h1{text-shadow:-.7px 0 rgba(255,90,90,.3),.7px 0 rgba(90,170,255,.3),0 0 14px rgba(126,172,129,.35)}
+body::after{animation:flick 6s steps(1) infinite}
+@keyframes flick{0%,100%{opacity:1}47%{opacity:.85}48%{opacity:1}92%{opacity:.9}93%{opacity:1}}
+@media (max-width:860px){.beltwrap{grid-template-columns:1fr}.starrow{grid-template-columns:1fr 1fr}.tick{left:0;padding:6px 16px;flex-wrap:wrap}.bstar svg{width:30px;height:30px}.beltline{top:20px}}
+
+.livegrid{display:grid;grid-template-columns:1fr 1.25fr;gap:18px;margin-top:6px;align-items:start}
+.sl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin-top:10px;font-size:12px;color:var(--muted)}
+.sl b{color:var(--accent-hi);font-weight:400}
+.sl input{grid-column:1/-1;margin-top:2px}
+.stp{font-family:var(--mono);background:var(--soft);border:1px solid var(--line);padding:7px 9px;margin-top:8px;font-size:12px;line-height:1.5}
+.stp b{color:var(--accent-hi);font-weight:500}
+svg.pl{width:100%;height:auto;display:block}
+svg.pl text{font-family:var(--mono);font-size:10px;fill:var(--muted)}
+svg.pl .ax{stroke:var(--ink);stroke-width:1}
+svg.pl .gr{stroke:var(--line);stroke-width:.5;stroke-dasharray:2 3}
+svg.pl .mg{stroke:var(--crit);stroke-width:1;stroke-dasharray:4 3}
+svg.pl .ln{stroke:var(--accent-hi);stroke-width:2;filter:drop-shadow(0 0 4px var(--accent))}
+svg.pl .ln.faint{stroke:var(--muted);stroke-width:1;filter:none;opacity:.7}
+svg.pl .ln.dash{stroke:var(--crit);stroke-width:1.5;stroke-dasharray:5 3;filter:none}
+@media (max-width:860px){.livegrid{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.sys::after{content:''}}
+
+.brand .name::after{content:'';display:block;width:28px;height:2px;background:var(--accent);margin-top:6px;box-shadow:0 0 8px var(--accent)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><span class="tag">Nimajji OS // FTE-01</span><span class="name">Flight Test Campaign Board</span></div>
+    <nav aria-label="Sections" id="nav"></nav>
+    <div class="foot"><div class="sys">System ready</div><div style="margin-top:6px">Progress saves in this browser only.</div></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="tick" class="tick" aria-hidden="true"></div>
+<div id="boot" aria-hidden="true"><div class="bt">NIMAJJI OS</div><div class="bb"><i></i></div><div class="bl"><span>SYSTEM READY // ENTERING</span><span id="bp">0%</span></div></div>
+
+<script>
+/* ---------------- DATA ---------------- */
+const PHASES=[
+ {name:"Plan",desc:"Define what the flight must prove before anything leaves the ground. Every test point traces to a requirement, a hazard, or a certification basis.",
+  items:["Test objectives tied to requirements","Test cards with entry conditions, test points, abort criteria","Hazard analysis and risk assessment per test point","Build-up order from benign to critical","Data requirements and instrumentation list"],
+  out:"Approved test plan and test cards"},
+ {name:"Prepare",desc:"Show the aircraft and the team are ready. Ground work removes whole classes of surprise.",
+  items:["Configuration control: firmware hash, parameters, weight and CG","Bench, SITL and HITL results reviewed","Ground checks: control surface sense, motor direction, failsafe, range check","Range clearance, airspace, weather limits","Briefing with roles, comms and go/no-go criteria"],
+  out:"Signed readiness review and go/no-go"},
+ {name:"Execute",desc:"Fly the card as written. Build up in small steps and stop when the data or the aircraft says stop.",
+  items:["Build-up approach: expand the envelope one step at a time","Real-time telemetry monitoring against limits","Defined call-outs and abort triggers","Deviations recorded, not improvised","Safety pilot or RPIC authority respected at all times"],
+  out:"Flown test points with raw logs"},
+ {name:"Quick look",desc:"A fast check between flights to decide if the next step is safe.",
+  items:["Log integrity and time sync check","Margins against predicted values","Anomalies: vibration, saturation, link dropouts, thermal","Decision: proceed, repeat, or stop and investigate"],
+  out:"Go or no-go for the next sortie"},
+ {name:"Analyze",desc:"Turn logs into engineering conclusions the team can defend.",
+  items:["Compare flight to model and SITL prediction","System identification from sweeps and doublets","Statistical view across repeated points","Root cause for every anomaly","Model and parameter updates"],
+  out:"Updated models and findings"},
+ {name:"Report",desc:"Close the loop. A test is not done until the evidence is traceable.",
+  items:["Test report with data, method, and results","Requirement compliance matrix","Open items and corrective actions","Lessons fed into the next plan","For-credit evidence package where certification applies"],
+  out:"Report and traceable evidence"}
+];
+
+const DISC=[
+ {id:"emb",name:"Embedded systems",short:"EMB",blurb:"Flight software, real-time behavior, buses, and logging.",
+  summary:"The flight computer decides everything the aircraft does, so flight test checks timing and behavior, not just features.",
+  verifies:["Control loop runs at its rated rate with jitter inside limits","CPU, memory and bus load keep margin in worst-case maneuvers","Watchdog, brownout and reboot-in-flight behavior is safe","Failsafes trigger in the right order (link loss, GNSS loss, low battery)","Logs are complete, time-synced and tamper-evident"],
+  numbers:[["Attitude loop","commonly 250 to 1000 Hz"],["IMU sample rate","1 to 8 kHz raw, filtered down"],["Telemetry link","MAVLink over serial or radio, 1 to 50 Hz streams"],["Loop budget","period = 1 / rate, e.g. 2.5 ms at 400 Hz"]],
+  eq:"CPU margin = 1 - (worst-case exec time / loop period)\nJitter = max(period) - min(period) over N cycles",
+  methods:["Software-in-the-loop (SITL) then hardware-in-the-loop (HITL)","Fault injection: unplug a sensor, drop the link, corrupt a message","Timing capture with GPIO toggles or onboard profiling","Parameter and firmware hash check before every flight"],
+  fails:["Loop overrun under high telemetry load","Unhandled sensor timeout","Parameter mismatch between aircraft","Watchdog reset mid-maneuver"],
+  q:[
+   ["How do you show a flight controller keeps its timing margin in flight?","Situation: loop overruns suspected. Principle: period vs worst-case execution time. Action: instrument timing, stress with max telemetry, compare HITL to flight. Result: quantified margin in percent."],
+   ["Walk me through SITL to HITL to flight. What does each stage catch?","SITL catches logic and tuning faults. HITL adds real hardware, buses and timing. Flight adds environment, vibration and RF. State what you would NOT trust SITL to find."],
+   ["A reboot happens in flight. How do you investigate?","Preserve logs first, check brownout flags and voltage dips, watchdog source, last scheduled tasks, then reproduce on the bench with fault injection."]
+  ]},
+ {id:"avi",name:"Avionics",short:"AVI",blurb:"Sensors, navigation, datalink, power and redundancy.",
+  summary:"Avionics turn the physical world into trusted numbers. Flight test confirms those numbers stay trustworthy in vibration, heat and RF noise.",
+  verifies:["IMU, baro, airspeed, magnetometer and GNSS meet accuracy and noise limits","State estimator (EKF) stays healthy and rejects bad data","Command and control link holds with required margin at range","Power distribution holds under peak load and single failures","Redundancy and reversion modes work as designed"],
+  numbers:[["Link margin target","10 to 20 dB above receiver sensitivity"],["GNSS accuracy","about 1 to 3 m standard, cm-level with RTK"],["Free-space path loss","FSPL(dB) = 20log10(d km) + 20log10(f MHz) + 32.44"],["Environmental standard","RTCA DO-160 for airborne equipment"]],
+  eq:"Link margin = Pt + Gt + Gr - FSPL - losses - Rx sensitivity\nEKF innovation ratio < 1 means measurement agrees with prediction",
+  methods:["Ground range check at reduced power","Walk-away and flight range tests with RSSI and packet loss logged","GNSS-denied and magnetometer-disturbed scenarios","Vibration review: raw IMU spectrum vs notch filter placement","Power rail logging during step loads"],
+  fails:["Magnetic interference from power leads","Antenna shadowing by airframe","EKF divergence after GNSS glitch","Brownout on peak thrust"],
+  q:[
+   ["How do you verify a command link will hold at the farthest point of a BVLOS route?","Compute a link budget with FSPL, then verify with measured RSSI and loss versus range, with a stated margin in dB and a defined link-loss reaction."],
+   ["The EKF reports poor health after takeoff. What do you check first?","Innovation ratios per sensor, vibration clipping, mag interference from motor current, GNSS fix quality. Isolate by sensor."],
+   ["What does single-fault tolerance mean for a flight-critical sensor?","Redundant sensors with voting or reversion, tested by forcing a failure in flight or HITL and showing a safe outcome."]
+  ]},
+ {id:"str",name:"Structures",short:"STR",blurb:"Loads, stiffness, vibration, flutter, and weight and balance.",
+  summary:"Structures tests prove the airframe carries the loads the mission creates, with margin, and does not shake itself apart.",
+  verifies:["Limit and ultimate loads are carried (ultimate is typically 1.5 x limit)","Ground vibration modes are known and clear of control and rotor frequencies","No flutter inside the flight envelope with margin","CG and weight stay inside the allowed envelope","Joints, mounts and bonds survive repeated load cycles"],
+  numbers:[["Factor of safety","1.5 on limit load for ultimate (typical for manned practice)"],["Turn load factor","n = 1 / cos(bank angle)"],["60 degree bank","n = 2.0"],["Flutter margin","commonly 15 to 20 percent beyond max speed"]],
+  eq:"Wing loading = W / S\nStall speed Vs = sqrt( 2W / (rho * S * CLmax) )\nn = L / W",
+  methods:["Static proof load tests with strain gauges and deflection","Ground vibration test (GVT) with shaker or tap test","Flight flutter test with sweeps and damping trends versus speed","Weighing and CG measurement per configuration","Post-flight inspection of mounts and joints"],
+  fails:["Prop or motor mount resonance","Boom flex coupling into attitude control","CG outside limits after payload change","Fatigue crack at a stress concentration"],
+  q:[
+   ["How do you expand the flight envelope toward a flutter boundary safely?","Build up in speed steps, excite the structure, track damping ratio versus speed, stop when the trend predicts a boundary inside margin."],
+   ["What is a V-n diagram and what does it limit?","Plots load factor against airspeed with stall, maneuver, and gust limits. It defines the structural flight envelope."],
+   ["Why does CG matter so much in a VTOL transition?","CG shifts change pitch trim and control authority between rotor lift and wing lift, so authority margins must be shown at both extremes."]
+  ]},
+ {id:"cd",name:"Controls and dynamics",short:"C&D",blurb:"Stability, handling, system identification, transition.",
+  summary:"Controls and dynamics decide whether the aircraft is stable, responsive and predictable. Flight test compares reality to the model.",
+  verifies:["Rate and attitude loops meet bandwidth and damping targets","Gain and phase margins hold (about 6 dB and 45 degrees as common targets)","Natural modes match predictions: short period, phugoid, Dutch roll, spiral","Hover to cruise transition is smooth and controllable","Disturbance rejection in gusts is acceptable"],
+  numbers:[["Gain margin","6 dB or more"],["Phase margin","45 degrees or more"],["Doublet","short, symmetric input to excite a mode"],["Frequency sweep","chirp from low to high frequency for system ID"]],
+  eq:"Closed loop: T(s) = L(s) / (1 + L(s))\nCascaded loops: outer position > attitude > rate > motor mix\nBandwidth separation: inner loop about 3 to 5 x outer loop",
+  methods:["Step and doublet inputs per axis","Chirp sweeps, then frequency-domain system ID (for example CIFER-style workflow)","Compare flight response to SITL model overlay","Margin estimation from injected loop-breaking signals","Gust and wind-hold tests in graded conditions"],
+  fails:["Limit cycle from saturation","Phase lag from filter or latency stacking","Coupling between axes in transition","Integrator windup after saturation"],
+  q:[
+   ["How would you identify a plant model from flight data?","Design a sweep that covers the frequency range of interest, fly it per axis, fit a transfer function, validate on a different maneuver than the one used to fit."],
+   ["Your attitude loop oscillates at 8 Hz in flight but not in SITL. Why?","Unmodeled lag: sensor filter, motor and ESC dynamics, structural mode, or latency. Check the spectrum and phase, not just gain."],
+   ["Explain gain and phase margin in plain terms and why you test them.","How much gain or lag you can add before instability. Test because real latency and plant variation reduce margin versus the model."]
+  ]},
+ {id:"pwr",name:"Powertrain",short:"PWR",blurb:"Battery, ESC, motor, propeller, thermal and endurance.",
+  summary:"The powertrain converts stored energy into thrust. Tests prove thrust, endurance and thermal limits under real duty cycles.",
+  verifies:["Thrust margin at max weight and hot day density altitude","Battery voltage sag stays above ESC and motor limits at peak current","Motor, ESC and battery temperatures stay inside limits","Usable energy and reserve match endurance claims","Failure of one motor or ESC gives a safe response"],
+  numbers:[["Motor torque constant","Kt = 60 / (2 pi Kv), Nm per amp"],["Propeller thrust","T = Ct * rho * n^2 * D^4"],["Propeller power","P = Cp * rho * n^3 * D^5"],["Hover thrust margin","commonly 1.5 to 2.0 x weight available"]],
+  eq:"Endurance = usable energy (Wh) / average power (W)\nSag: V = Voc - I * Rint\nC-rate = I / capacity (Ah)",
+  methods:["Thrust stand sweeps: throttle versus thrust, current, RPM, temperature","Battery discharge at representative current profiles","Hover endurance and reserve tests","Thermal soak and hot-day runs","Motor-out and ESC-fault tests in HITL then in flight"],
+  fails:["Voltage sag triggers low-voltage cutoff in a climb","ESC desync at high throttle","Battery cell imbalance","Thermal derating during a long hover"],
+  q:[
+   ["How do you convert a thrust stand result to a flight claim?","Correct for density, airframe interference and installation loss, then confirm with hover current and RPM in flight."],
+   ["Why can a battery that passes a bench test fail in flight?","Cold or aged cells have higher internal resistance, so sag at the same current is larger. Test at worst-case state of charge and temperature."],
+   ["How do you size reserve energy for an autonomous mission?","Reserve for wind, return, hold and landing retry, expressed in Wh and in time, tied to a defined low-battery action."]
+  ]},
+ {id:"saf",name:"Airworthiness and safety",short:"SAF",blurb:"Requirements, hazards, certification basis, and evidence.",
+  summary:"Airworthiness is the discipline that links every test to a requirement and every risk to a mitigation.",
+  verifies:["Each requirement has a verification method (test, analysis, inspection, demonstration)","Hazards are identified, rated and mitigated before flight","Software and hardware assurance level matches function criticality","For-credit flights are witnessed and documented to the certification basis","Operations stay inside the approved envelope and procedures"],
+  numbers:[["Severity classes","catastrophic, hazardous, major, minor"],["Catastrophic target","no more than 1e-9 per flight hour (manned transport)"],["Key standards","ARP4754A, ARP4761, DO-178C, DO-254"],["Small UAS","14 CFR Part 107 rules and waivers"]],
+  eq:"Risk = severity x likelihood (matrix)\nTraceability: requirement > design > test > result > report",
+  methods:["Functional hazard assessment and fault tree thinking","Safety risk assessment per test card","Compliance matrix with evidence links","Configuration and change control","Independent review before for-credit flights"],
+  fails:["Test point without a mapped requirement","Untracked firmware change before a credit flight","Mitigation assumed but never verified","Operating outside the declared envelope"],
+  q:[
+   ["How do you decide a test point is safe enough to fly?","Name the hazard, severity and likelihood, list mitigations, show the abort criteria, and have someone independent agree."],
+   ["What is the difference between verification and validation?","Verification: built the thing right, against requirements. Validation: built the right thing for the intended use."],
+   ["What is a for-credit flight and why do thousands of HITL cycles come first?","Evidence flown for the regulator. Cheap, repeatable lab cycles remove faults before the expensive, witnessed flight."]
+  ]},
+ {id:"dat",name:"Data and instrumentation",short:"DAT",blurb:"Sensors, sync, telemetry, logging and analysis.",
+  summary:"If the data is not trustworthy, the test did not happen. Instrumentation and analysis turn flights into evidence.",
+  verifies:["Instrumentation is calibrated and does not disturb the test","All channels share one time base","Sample rates satisfy Nyquist for the phenomena measured","Logs survive crashes and power loss","Analysis scripts are version controlled and reproducible"],
+  numbers:[["Nyquist","sample at more than 2 x highest frequency of interest"],["Practical rule","5 to 10 x for time-domain fidelity"],["Telemetry vs logging","telemetry is for decisions now, logs are for analysis later"],["Time sync","GPS time or a shared clock, check offsets in ms"]],
+  eq:"Aliasing frequency = |f - k * fs|, nearest integer k\nSNR(dB) = 20 log10(signal rms / noise rms)",
+  methods:["Calibration and zero checks before each flight","Anti-alias filtering matched to sample rate","Redundant logging onboard and on the ground","Automated quick-look plots after each sortie","Scripted analysis pipeline with fixed seeds and versions"],
+  fails:["Aliased vibration looks like a control oscillation","Unsynced logs from two systems","Log truncated by power loss","Plot scaling hides a margin problem"],
+  q:[
+   ["How do you make sure an oscillation in the data is real and not aliasing?","Check sample rate against the suspected frequency, look at raw high-rate data, change the rate or the filter, and see if the peak moves."],
+   ["What goes in a quick-look after each flight?","Log integrity, key margins versus prediction, anomalies, battery and thermal trends, and a go or no-go for the next flight."],
+   ["How do you keep analysis reproducible?","Version control scripts and firmware hashes, store raw logs unmodified, and generate every plot from code."]
+  ]}
+];
+
+const STATUSES=["Target","Outreach sent","Applied","Interviewing","Offer","Closed"];
+const STATUS_CLASS={"Target":"","Outreach sent":"info","Applied":"acc","Interviewing":"warn","Offer":"good","Closed":"crit"};
+const SEED=[
+ {co:"Joby Aviation",role:"Flight Test Engineer",focus:"Controls and dynamics",status:"Target",date:"",note:""},
+ {co:"Archer Aviation",role:"Flight Test Engineer",focus:"Airworthiness and safety",status:"Target",date:"",note:""},
+ {co:"Zone 5 Technologies",role:"Flight Test Engineer",focus:"Avionics",status:"Target",date:"",note:""},
+ {co:"Flock Safety",role:"Flight Test Engineer",focus:"Embedded systems",status:"Target",date:"",note:""},
+ {co:"Rhoda AI",role:"To confirm",focus:"Embedded systems",status:"Target",date:"",note:""}
+];
+
+/* ---------------- STATE ---------------- */
+const store={
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+let rows=store.get("fte.rows",SEED);
+let star=store.get("fte.star",{});
+let selPhase=0, selDisc="emb", drillFilter="all";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const STAR=[["S","Situation","A real test or project."],["T","Task","What you owned."],["A","Action","Method, equation, trade-off."],["R","Result","A number, then impact."]];
+const starN=id=>(star[id]||[]).filter(Boolean).length;
+const beltDone=()=>DISC.reduce((a,d)=>a+starN(d.id),0);
+const beltTotal=()=>DISC.length*4;
+const beltPct=()=>Math.round(beltDone()/beltTotal()*100);
+function belt(){
+  const P="M12 1 L14.6 9.4 L23 12 L14.6 14.6 L12 23 L9.4 14.6 L1 12 L9.4 9.4 Z";
+  return `<div class="beltwrap"><div class="beltpct"><span class="label">STAR belt completion</span><div class="big">${beltPct()}<small>%</small></div><div class="mono dim">${beltDone()}/${beltTotal()} elements</div></div>
+  <div class="belt" role="group" aria-label="STAR belt by discipline"><div class="beltline"></div>${DISC.map(d=>{const c=starN(d.id);
+    return `<button class="bstar c${c}" data-go="${d.id}" aria-label="${d.name}, ${c} of 4 STAR elements"><svg viewBox="0 0 24 24"><path d="${P}"/></svg><span class="bc">${d.short}</span><span class="bn">${c}/4</span></button>`}).join("")}</div></div>`;
+}
+
+
+const ACT={emb:[1,3,2,2,2,1],avi:[1,3,3,2,2,1],str:[2,2,3,2,2,1],cd:[2,2,3,2,3,1],pwr:[1,3,2,2,2,1],saf:[3,3,1,1,2,3],dat:[2,2,3,3,3,2]};
+const BUILD=[[20,1,"Fly trim at 1 g, low speed. Compare to prediction."],[26,1,"Add speed. Check control margins and vibration."],[32,1,"Near the speed stop line. Check flutter damping trend."],[26,2,"Add load factor at moderate speed."],[30,2,"Raise speed at 2 g. Check structure and loops."],[28,2.7,"Approach the 90 percent load stop line."],[32,2.7,"Corner of the tested envelope. Full data review before any step past it."]];
+let buildStep=3;
+function envSVG(k){
+  const X=v=>40+9*v, Y=n=>180-40*n, Vs=16, Vsn=22, NL=3, NN=-1.5, VNE=36;
+  let pts=[];
+  for(let v=0;v<=Math.sqrt(NL)*Vs+.01;v+=1)pts.push([v,(v/Vs)**2]);
+  pts.push([Math.sqrt(NL)*Vs,NL],[VNE,NL],[VNE,NN]);
+  const vn=Math.sqrt(-NN)*Vsn; pts.push([vn,NN]);
+  for(let v=vn;v>=0;v-=1)pts.push([v,-((v/Vsn)**2)]);
+  const d="M"+pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" L")+"Z";
+  let g="";
+  for(let n=-1;n<=4;n++)g+=`<line class="gr" x1="40" x2="400" y1="${Y(n)}" y2="${Y(n)}"/><text x="30" y="${Y(n)+3}" text-anchor="end">${n}</text>`;
+  for(let v=0;v<=40;v+=10)g+=`<text x="${X(v)}" y="276" text-anchor="middle">${v}</text>`;
+  const sx=X(.9*VNE), sy=Y(.9*NL);
+  let dots=BUILD.map((p,i)=>{const on=i<k;const cur=i===k-1;
+    return `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="${cur?7:5}" fill="${on?(cur?'var(--accent)':'var(--good)'):'var(--panel)'}" stroke="${on?'none':'var(--muted)'}" stroke-width="1"/><text x="${X(p[0])}" y="${Y(p[1])+3}" text-anchor="middle" style="fill:${on?'var(--accent-ink)':'var(--muted)'};font-size:8px">${i+1}</text>`}).join("");
+  return `<svg class="env" viewBox="0 0 420 290" role="img" aria-label="Flight envelope with build-up test points"><path class="ev" d="${d}"/>${g}
+  <line class="ax" x1="40" y1="${Y(0)}" x2="400" y2="${Y(0)}"/><line class="ax" x1="40" y1="${Y(4)}" x2="40" y2="${Y(-2)}"/>
+  <path class="mg" d="M${sx},${Y(-1.35)} L${sx},${sy} L${X(Vs*Math.sqrt(.9*NL))},${sy}"/>
+  <text x="${sx-4}" y="${sy-6}" text-anchor="end" style="fill:var(--crit)">stop line 90%</text>
+  <text x="${X(VNE)}" y="${Y(NN)+14}" text-anchor="middle">Vne ${VNE}</text>
+  <text x="${X(Vs)+3}" y="${Y(.4)}">Vs ${Vs} m/s</text>
+  <text x="220" y="288" text-anchor="middle">airspeed (m/s)</text><text x="8" y="14">load factor n (g)</text>${dots}</svg>`;
+}
+/* ---------------- LIVE MATH ---------------- */
+const fmt=n=>{const a=Math.abs(n);return a>=100?n.toFixed(0):a>=10?n.toFixed(1).replace(/\.0$/,""):n.toFixed(2).replace(/0$/,"").replace(/\.$/,"")};
+function plot(o){
+  const W=420,H=230,L=46,R=14,T=14,B=38;
+  const X=x=>L+(x-o.x0)/(o.x1-o.x0)*(W-L-R), Y=y=>H-B-(y-o.y0)/(o.y1-o.y0)*(H-B-T);
+  let g="";
+  for(let i=0;i<=4;i++){const xv=o.x0+(o.x1-o.x0)*i/4, yv=o.y0+(o.y1-o.y0)*i/4;
+    g+=`<line class="gr" x1="${X(xv)}" x2="${X(xv)}" y1="${T}" y2="${H-B}"/><text x="${X(xv)}" y="${H-B+14}" text-anchor="middle">${fmt(xv)}</text>`;
+    g+=`<line class="gr" x1="${L}" x2="${W-R}" y1="${Y(yv)}" y2="${Y(yv)}"/><text x="${L-6}" y="${Y(yv)+3}" text-anchor="end">${fmt(yv)}</text>`;}
+  let body="";
+  (o.hlines||[]).forEach(h=>{body+=`<line class="mg" x1="${L}" x2="${W-R}" y1="${Y(h.y)}" y2="${Y(h.y)}"/><text x="${W-R-2}" y="${Y(h.y)-4}" text-anchor="end" style="fill:var(--crit)">${h.label}</text>`});
+  (o.series||[]).forEach(s=>{body+=`<path d="M${s.pts.map(p=>X(p[0]).toFixed(1)+","+Y(p[1]).toFixed(1)).join(" L")}" fill="none" class="${s.cls||"ln"}"/>`});
+  (o.marks||[]).forEach(m=>{body+=`<circle cx="${X(m.x)}" cy="${Y(m.y)}" r="${m.r||5}" fill="${m.fill||"var(--accent-hi)"}" style="filter:drop-shadow(0 0 5px var(--accent))"/>`});
+  return `<svg class="pl" viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label}"><line class="ax" x1="${L}" y1="${H-B}" x2="${W-R}" y2="${H-B}"/><line class="ax" x1="${L}" y1="${T}" x2="${L}" y2="${H-B}"/>${g}${body}<text x="${(L+W-R)/2}" y="${H-4}" text-anchor="middle">${o.xl}</text><text x="6" y="10">${o.yl}</text></svg>`;
+}
+const lin=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+const st=(cls,t)=>({cls,t});
+const CALC={
+ emb:{title:"Loop timing and CPU margin",inputs:[["rate","Loop rate","Hz",100,1000,10,400],["exec","Worst-case exec time","ms",0.2,5,0.1,1.6]],
+  run(v){const per=1000/v.rate, m=1-v.exec/per;
+   return {steps:[`period = 1 / ${v.rate} Hz = <b>${fmt(per)} ms</b>`,`margin = 1 - ${v.exec} / ${fmt(per)} = <b>${fmt(m*100)} %</b>`],
+    status:m>=.3?st("good","margin ok (30% or more assumed target)"):m>=.1?st("warn","thin margin"):st("crit","overrun risk"),
+    svg:plot({label:"CPU margin versus loop rate",x0:100,x1:1000,y0:-50,y1:100,xl:"loop rate (Hz)",yl:"margin (%)",
+     series:[{pts:lin(100,1000,60).map(r=>[r,(1-v.exec*r/1000)*100])}],hlines:[{y:30,label:"30% target"}],marks:[{x:v.rate,y:m*100}]})};}},
+ avi:{title:"Link budget",inputs:[["d","Distance","km",0.5,20,0.5,5],["f","Frequency","MHz",400,5800,10,900],["pt","Tx power","dBm",10,36,1,30],["g","Antenna gains total","dBi",0,20,1,4],["rx","Rx sensitivity","dBm",-120,-80,1,-105]],
+  run(v){const fs=d=>20*Math.log10(d)+20*Math.log10(v.f)+32.44, F=fs(v.d), P=v.pt+v.g-F, M=P-v.rx;
+   return {steps:[`FSPL = 20log(${v.d}) + 20log(${v.f}) + 32.44 = <b>${fmt(F)} dB</b>`,`Prx = ${v.pt} + ${v.g} - ${fmt(F)} = <b>${fmt(P)} dBm</b>`,`margin = ${fmt(P)} - (${v.rx}) = <b>${fmt(M)} dB</b>`],
+    status:M>=15?st("good","strong margin"):M>=10?st("warn","at the 10 dB floor"):st("crit","below 10 dB target"),
+    svg:plot({label:"Link margin versus distance",x0:0,x1:20,y0:-20,y1:60,xl:"distance (km)",yl:"margin (dB)",
+     series:[{pts:lin(0.5,20,60).map(d=>[d,v.pt+v.g-fs(d)-v.rx])}],hlines:[{y:10,label:"10 dB floor"}],marks:[{x:v.d,y:M}]})};}},
+ str:{title:"Turn load factor",inputs:[["b","Bank angle","deg",0,75,1,45]],
+  run(v){const n=1/Math.cos(v.b*Math.PI/180), vs=16*Math.sqrt(n);
+   return {steps:[`n = 1 / cos(${v.b} deg) = <b>${fmt(n)} g</b>`,`stall speed in turn = 16 x sqrt(${fmt(n)}) = <b>${fmt(vs)} m/s</b>`],
+    status:n<=3?st("good","inside +3 g limit (assumed)"):st("crit","exceeds +3 g limit (assumed)"),
+    svg:plot({label:"Load factor versus bank angle",x0:0,x1:75,y0:1,y1:4,xl:"bank angle (deg)",yl:"n (g)",
+     series:[{pts:lin(0,75,75).map(b=>[b,1/Math.cos(b*Math.PI/180)])}],hlines:[{y:3,label:"+3 g limit"}],marks:[{x:v.b,y:n}]})};}},
+ cd:{title:"Second-order step response",inputs:[["wn","Natural frequency wn","rad/s",1,20,0.5,8],["z","Damping ratio","",0.1,1.2,0.05,0.5]],
+  run(v){const w=v.wn,z=v.z, os=z<1?Math.exp(-Math.PI*z/Math.sqrt(1-z*z))*100:0, ts=4/(z*w);
+   const y=t=>{if(z<1){const wd=w*Math.sqrt(1-z*z);return 1-Math.exp(-z*w*t)*(Math.cos(wd*t)+z/Math.sqrt(1-z*z)*Math.sin(wd*t))}
+    if(Math.abs(z-1)<1e-6)return 1-Math.exp(-w*t)*(1+w*t);
+    const q=w*Math.sqrt(z*z-1),s1=-z*w+q,s2=-z*w-q;return 1-(s2*Math.exp(s1*t)-s1*Math.exp(s2*t))/(s2-s1)};
+   const tm=Math.min(10,Math.max(0.5,6/(z*w)));
+   return {steps:[`overshoot = exp(-pi x ${z} / sqrt(1 - ${z}^2)) = <b>${fmt(os)} %</b>`,`settling (2%) = 4 / (${z} x ${w}) = <b>${fmt(ts)} s</b>`],
+    status:os<=20?st("good","well damped"):os<=40?st("warn","lively"):st("crit","oscillatory"),
+    svg:plot({label:"Step response",x0:0,x1:tm,y0:0,y1:1.6,xl:"time (s)",yl:"response",series:[{pts:lin(0,tm,120).map(t=>[t,y(t)])}],hlines:[{y:1,label:"target"}]})};}},
+ pwr:{title:"Endurance and voltage sag",inputs:[["wh","Battery energy","Wh",100,600,10,300],["p","Average power","W",100,800,10,350],["i","Peak current","A",10,120,5,60],["r","Pack resistance","mOhm",5,60,1,20]],
+  run(v){const e=v.wh*0.8/v.p*60, sag=25.2-v.i*v.r/1000;
+   return {steps:[`endurance = ${v.wh} x 0.8 / ${v.p} x 60 = <b>${fmt(e)} min</b>`,`V = 25.2 - ${v.i} x ${v.r}/1000 = <b>${fmt(sag)} V</b> (6S, 3.3 V per cell cutoff = 19.8 V)`],
+    status:sag>=19.8?st("good","sag stays above cutoff"):st("crit","sag trips cutoff"),
+    svg:plot({label:"Endurance versus power",x0:100,x1:800,y0:0,y1:Math.max(60,v.wh*0.8/100*60),xl:"average power (W)",yl:"minutes",
+     series:[{pts:lin(100,800,60).map(p=>[p,v.wh*0.8/p*60])}],marks:[{x:v.p,y:e}]})};}},
+ saf:{title:"Risk matrix",inputs:[["s","Severity (1 minor to 4 catastrophic)","",1,4,1,3],["l","Likelihood (1 rare to 5 frequent)","",1,5,1,3]],
+  run(v){const sc=v.s*v.l, lvl=sc<=4?["good","low"]:sc<=9?["warn","medium"]:["crit","high"];
+   let g=""; const cw=64,ch=44,x0=40,y0=10;
+   for(let s=4;s>=1;s--)for(let l=1;l<=5;l++){const q=s*l,c=q<=4?"var(--good)":q<=9?"var(--warn)":"var(--crit)",on=s===v.s&&l===v.l;
+    g+=`<rect x="${x0+(l-1)*cw}" y="${y0+(4-s)*ch}" width="${cw-3}" height="${ch-3}" fill="${c}" fill-opacity="${on?.9:.22}" stroke="${on?"var(--ink)":"none"}" stroke-width="2"/><text x="${x0+(l-1)*cw+cw/2}" y="${y0+(4-s)*ch+ch/2+3}" text-anchor="middle" style="fill:${on?"var(--bg)":"var(--ink)"}">${q}</text>`}
+   return {steps:[`risk = severity x likelihood = ${v.s} x ${v.l} = <b>${sc}</b>`,`level = <b>${lvl[1]}</b> (1 to 4 low, 5 to 9 medium, 10 or more high)`],
+    status:st(lvl[0],lvl[1]+" risk"),
+    svg:`<svg class="pl" viewBox="0 0 420 230" role="img" aria-label="Risk matrix">${g}<text x="${x0+160}" y="222" text-anchor="middle">likelihood</text><text x="4" y="14">severity</text></svg>`};}},
+ dat:{title:"Sampling and aliasing",inputs:[["f","Signal frequency","Hz",1,200,1,60],["fs","Sample rate","Hz",50,500,5,100]],
+  run(v){const nyq=v.fs/2,k=Math.round(v.f/v.fs),a=v.f-k*v.fs,ok=v.f<=nyq, T=0.1;
+   const sam=[];for(let t=0;t<=T+1e-9;t+=1/v.fs)sam.push({x:t,y:Math.sin(2*Math.PI*v.f*t)});
+   return {steps:[`Nyquist = ${v.fs} / 2 = <b>${fmt(nyq)} Hz</b>`,ok?`${v.f} Hz is below Nyquist: <b>no aliasing</b>`:`alias = |${v.f} - ${k} x ${v.fs}| = <b>${fmt(Math.abs(a))} Hz</b>`],
+    status:ok?st("good","captured correctly"):st("crit","aliased to "+fmt(Math.abs(a))+" Hz"),
+    svg:plot({label:"Signal, samples and alias",x0:0,x1:T,y0:-1.2,y1:1.2,xl:"time (s)",yl:"amplitude",
+     series:[{pts:lin(0,T,600).map(t=>[t,Math.sin(2*Math.PI*v.f*t)]),cls:"ln faint"}].concat(ok?[]:[{pts:lin(0,T,600).map(t=>[t,Math.sin(2*Math.PI*a*t)]),cls:"ln dash"}]),
+     marks:sam.map(s=>({x:s.x,y:s.y,r:3}))})};}}
+};
+const calcVals={};
+function cv(id){if(!calcVals[id]){calcVals[id]={};CALC[id].inputs.forEach(i=>calcVals[id][i[0]]=i[6])}return calcVals[id]}
+function liveHTML(id){
+  const c=CALC[id],v=cv(id),r=c.run(v);
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap"><span class="label">Live math</span><span class="mono" style="color:var(--accent-hi)">${c.title}</span></div>
+  <div class="livegrid"><div>${c.inputs.map(i=>`<label class="sl"><span>${i[1]}</span><b id="cv-${i[0]}">${fmt(v[i[0]])} ${i[2]}</b><input type="range" data-cv="${id}:${i[0]}" min="${i[3]}" max="${i[4]}" step="${i[5]}" value="${v[i[0]]}" aria-label="${i[1]}"></label>`).join("")}
+   <div id="live-steps">${liveSteps(r)}</div></div><div id="live-chart">${r.svg}</div></div></div>`;
+}
+function liveSteps(r){return r.steps.map(t=>`<div class="stp">${t}</div>`).join("")+`<div style="margin-top:8px"><span class="pill ${r.status.cls}">${r.status.t}</span></div>`}
+function updateLive(id,k){const c=CALC[id],v=cv(id),r=c.run(v);
+  c.inputs.forEach(i=>{const e=document.getElementById("cv-"+i[0]);if(e)e.textContent=fmt(v[i[0]])+" "+i[2]});
+  document.getElementById("live-steps").innerHTML=liveSteps(r);document.getElementById("live-chart").innerHTML=r.svg}
+/* ---------------- VIEWS ---------------- */
+const VIEWS=[["overview","Overview"],["disciplines","Disciplines"],["campaign","Campaigns"]];
+
+function nav(cur){
+  document.getElementById("nav").innerHTML=VIEWS.map(([id,l],i)=>{
+    let n="";
+    if(id==="disciplines")n=beltPct()+"%";
+    if(id==="overview")n="";
+    if(id==="campaign")n=rows.length;
+    return `<a href="#${id}" ${cur===id?'aria-current="page"':""}><span>${l}</span><span class="n">${n}</span></a>`;
+  }).join("");
+}
+
+function vOverview(){
+  const p=PHASES[selPhase];
+  return `<div class="head"><span class="label">High level</span><h1>The flight test cycle and every discipline inside it</h1>
+  <p>Six phases. Seven disciplines. Pick a phase or a star.</p></div>
+  ${belt()}
+  <div class="sep"><i></i><span>\u2727</span><i></i></div>
+  <div class="phases" role="tablist">${PHASES.map((x,i)=>`<button class="phase" role="tab" aria-selected="${i===selPhase}" data-phase="${i}"><span class="num">0${i+1}</span><span class="t">${x.name}</span></button>`).join("")}</div>
+  <div class="detail">
+    <div class="card"><h2>${p.name}</h2><p>${p.desc.split(". ")[0].replace(/\.$/,"")}.</p><ul class="clean">${p.items.slice(0,3).map(i=>`<li>${i}</li>`).join("")}</ul></div>
+    <div class="card"><span class="label">Output of this phase</span><h3 style="margin-top:6px">${p.out}</h3>
+      <div class="sect"><span class="label">Disciplines most active here</span>
+      <div class="chips" style="margin-top:8px">${phaseDisc(selPhase).map(id=>{const d=DISC.find(x=>x.id===id);return `<a class="pill acc" style="text-decoration:none" href="#disciplines" data-go="${id}">${d.name}</a>`}).join("")}</div></div>
+</div>
+    </div>
+  </div>
+  <div class="two">
+   <div class="card"><span class="label">Who works when</span><h3 style="margin-top:4px">Discipline by phase</h3>
+    <div class="mx"><div></div>${PHASES.map((x,i)=>`<div class="h ${i===selPhase?"on":""}">${x.name}</div>`).join("")}
+    ${DISC.map(d=>`<button class="rn" data-go="${d.id}"><span>${d.short}</span>${d.name}</button>${ACT[d.id].map((l,i)=>`<div class="c l${l} ${i===selPhase?"on":""}"><i></i></div>`).join("")}`).join("")}</div>
+    <div class="legend"><span><b style="opacity:.45"></b>light</span><span><b style="opacity:.75"></b>active</span><span><b></b>lead</span><span>Click a row to open it</span></div></div>
+   <div class="card"><span class="label">Envelope expansion, illustrative sUAS</span><h3 style="margin-top:4px">Build-up, one step at a time</h3>
+    <div id="env">${envSVG(buildStep)}</div>
+    <input type="range" id="bstep" min="0" max="${BUILD.length}" value="${buildStep}" aria-label="Build-up step">
+    <p id="bcap" style="margin:6px 0 0;font-size:13px;color:var(--muted)">${buildStep?`<b class="mono" style="color:var(--accent)">Step ${buildStep}/${BUILD.length}</b> ${BUILD[buildStep-1][2]}`:"Drag to fly the build-up."}</p></div>
+  </div>`;
+}
+function phaseDisc(i){
+  return Object.keys(ACT).filter(k=>ACT[k][i]>=2).sort((x,y)=>ACT[y][i]-ACT[x][i]).slice(0,4);
+}
+
+function vDisc(){
+  const d=DISC.find(x=>x.id===selDisc);
+  return `<div class="head"><span class="label">Discipline</span><h1>${d.name}</h1><p>${d.blurb}</p></div>
+  <div class="split">
+    <div class="tabs" role="tablist">${DISC.map(x=>{const c=starN(x.id);return `<button class="tab" role="tab" aria-selected="${x.id===selDisc}" data-disc="${x.id}"><span>${x.name}</span><span class="p">${c}/4</span></button>`}).join("")}</div>
+    <div class="grid">
+      ${liveHTML(d.id)}
+      <div class="grid g2">
+        <div class="card"><span class="label">Key numbers</span>${d.numbers.map(n=>`<div style="margin-top:8px"><div class="mono" style="font-size:11px;color:var(--muted)">${n[0]}</div><div>${n[1]}</div></div>`).join("")}</div>
+        <div class="card"><span class="label">Flight test checks</span><ul class="clean">${d.verifies.slice(0,3).map(i=>`<li>${i.split(" (")[0]}</li>`).join("")}</ul></div>
+      </div>
+      <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="label">STAR story readiness</span><span class="mono" style="color:var(--accent-hi)">${starN(d.id)}/4</span></div>
+        <div class="starrow">${STAR.map((x,i)=>{const on=(star[d.id]||[])[i];return `<button class="stbtn ${on?"on":""}" data-star="${d.id}:${i}" aria-pressed="${!!on}"><b>${x[0]}</b><span class="stn">${x[1]}</span><span class="sth">${x[2]}</span></button>`}).join("")}</div>
+        </div>
+    </div>
+  </div>`;
+}
+
+function weekCount(status){
+  const now=Date.now(),wk=7*864e5;
+  return rows.filter(r=>r.date&&now-new Date(r.date).getTime()<=wk&&now-new Date(r.date).getTime()>=-864e5&&status.includes(r.status)).length;
+}
+function vCampaign(){
+  const cnt=s=>rows.filter(r=>r.status===s).length;
+  const apps=weekCount(["Applied","Interviewing","Offer"]), outr=weekCount(["Outreach sent"]);
+  const goal=(t,v,g)=>`<div class="card goal"><span class="label">${t}</span><div class="row"><span class="big">${v}/${g}</span><span class="pill ${v>=g?"good":"warn"}">${v>=g?"on target":"in progress"}</span></div><div class="bar" style="margin-top:8px"><i style="width:${Math.min(100,Math.round(v/g*100))}%"></i></div></div>`;
+  return `<div class="head"><span class="label">Campaigns</span><h1>Flight test engineer pipeline</h1>
+  <p>Targets from outreach to offer.</p></div>
+  <div class="tiles">${STATUSES.map(s=>`<div class="tile"><span class="label">${s}</span><div class="v">${cnt(s)}</div></div>`).join("")}</div>
+  <div class="goals">${goal("Applications, last 7 days",apps,6)}${goal("Outreach, last 7 days",outr,1)}${goal("STAR belt, elements done",beltDone(),beltTotal())}</div>
+  <div class="funnel" aria-label="Pipeline">${STATUSES.map((s2,i)=>{const n=cnt(s2);if(!n)return "";const bg=["var(--soft)","var(--info-soft)","var(--accent-soft)","var(--warn-soft)","var(--good-soft)","var(--crit-soft)"][i];return `<div style="flex:${n};background:${bg}">${s2} ${n}</div>`}).join("")}</div>
+  <div class="tablewrap"><table><colgroup><col style="width:17%"><col style="width:15%"><col style="width:17%"><col style="width:11%"><col style="width:11%"><col><col style="width:84px"></colgroup><thead><tr><th>Company</th><th>Role</th><th>Lead discipline</th><th>Status</th><th>Date</th><th>Notes</th><th></th></tr></thead><tbody>
+  ${rows.map((r,i)=>`<tr>
+    <td><input aria-label="Company" value="${esc(r.co)}" data-i="${i}" data-k="co"></td>
+    <td><input aria-label="Role" value="${esc(r.role)}" data-i="${i}" data-k="role"></td>
+    <td><select aria-label="Lead discipline" data-i="${i}" data-k="focus">${DISC.map(d=>`<option ${d.name===r.focus?"selected":""}>${d.name}</option>`).join("")}</select></td>
+    <td><select aria-label="Status" data-s="${esc(r.status)}" data-i="${i}" data-k="status">${STATUSES.map(s=>`<option ${s===r.status?"selected":""}>${s}</option>`).join("")}</select></td>
+    <td><input type="date" aria-label="Date" value="${esc(r.date)}" data-i="${i}" data-k="date"></td>
+    <td><input aria-label="Notes" value="${esc(r.note)}" data-i="${i}" data-k="note" placeholder="Contact, next step"></td>
+    <td><button class="btn small" data-del="${i}" aria-label="Remove ${esc(r.co)}">Remove</button></td></tr>`).join("")}
+  </tbody></table></div>
+  <form class="addrow" id="add"><input id="a-co" aria-label="New company" placeholder="Company" required><input id="a-role" aria-label="New role" placeholder="Role title" required>
+    <select id="a-focus" aria-label="New lead discipline">${DISC.map(d=>`<option>${d.name}</option>`).join("")}</select><button class="btn primary" type="submit">Add target</button></form>
+`;
+}
+
+/* ---------------- ROUTER ---------------- */
+function route(){
+  let h=(location.hash||"#overview").slice(1); if(!VIEWS.find(v=>v[0]===h))h="overview";
+  const m=document.getElementById("main");
+  m.innerHTML={overview:vOverview,disciplines:vDisc,campaign:vCampaign}[h]();
+  nav(h); bind(h); ticker(h);
+}
+function ticker(h){
+  const t=document.getElementById("tick"); if(!t)return;
+  t.innerHTML=`<span>PROC: FTE-01 // VIEW_${h.toUpperCase()}</span><i>\u2727</i><span>BELT: ${beltPct()}%</span><i>\u2727</i><span>TARGETS: ${rows.length}</span><i>\u2727</i><span>SYS: NOMINAL</span>`;
+}
+function bind(h){
+  const m=document.getElementById("main");
+  m.querySelectorAll("[data-phase]").forEach(b=>b.onclick=()=>{selPhase=+b.dataset.phase;route()});
+  m.querySelectorAll("[data-go]").forEach(b=>b.onclick=e=>{selDisc=b.dataset.go;if(location.hash==="#disciplines")route();else location.hash="disciplines";e.preventDefault&&e.preventDefault()});
+  const sl=document.getElementById("bstep");
+  if(sl)sl.oninput=()=>{buildStep=+sl.value;document.getElementById("env").innerHTML=envSVG(buildStep);
+    document.getElementById("bcap").innerHTML=buildStep?`<b class="mono" style="color:var(--accent)">Step ${buildStep}/${BUILD.length}</b> ${BUILD[buildStep-1][2]}`:"Drag to fly the build-up.";};
+  m.querySelectorAll("[data-cv]").forEach(el=>el.oninput=()=>{const [id,k]=el.dataset.cv.split(":");cv(id)[k]=+el.value;updateLive(id,k)});
+  m.querySelectorAll("[data-disc]").forEach(b=>b.onclick=()=>{selDisc=b.dataset.disc;route()});
+  m.querySelectorAll("[data-star]").forEach(b=>b.onclick=()=>{
+    const [id,i]=b.dataset.star.split(":"); const a=star[id]||[false,false,false,false]; a[+i]=!a[+i]; star[id]=a; store.set("fte.star",star); route();
+  });
+  m.querySelectorAll("td [data-k]").forEach(el=>el.onchange=()=>{
+    rows[+el.dataset.i][el.dataset.k]=el.value; store.set("fte.rows",rows);
+    if(el.dataset.k==="status"||el.dataset.k==="date")route();
+  });
+  m.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{rows.splice(+b.dataset.del,1);store.set("fte.rows",rows);route()});
+  const f=document.getElementById("add");
+  if(f)f.onsubmit=e=>{e.preventDefault();
+    rows.push({co:document.getElementById("a-co").value.trim(),role:document.getElementById("a-role").value.trim(),focus:document.getElementById("a-focus").value,status:"Target",date:"",note:""});
+    store.set("fte.rows",rows);route();};
+}
+(function(){
+  const b=document.getElementById("boot");
+  let seen=false; try{seen=sessionStorage.getItem("fte.boot")==="1"}catch(e){}
+  if(seen||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  b.classList.add("on"); try{sessionStorage.setItem("fte.boot","1")}catch(e){}
+  const bar=b.querySelector(".bb i"),p=document.getElementById("bp");let t0=null;
+  const end=()=>{b.classList.add("out");setTimeout(()=>b.classList.remove("on","out"),400)};
+  b.onclick=end;
+  const step=ts=>{if(t0===null)t0=ts;const k=Math.min(1,(ts-t0)/1100);bar.style.width=(k*100)+"%";p.textContent=Math.round(k*100)+"%";if(k<1)requestAnimationFrame(step);else setTimeout(end,150)};
+  requestAnimationFrame(step);
+})();
+window.addEventListener("hashchange",route);
+route();
+</script>
+</body>
+</html>
